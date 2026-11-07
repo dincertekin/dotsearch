@@ -1,71 +1,75 @@
 # Croovy
 
-![Platform](https://img.shields.io/badge/platform-Web-orange)
-![License](https://img.shields.io/badge/license-MIT-green)
+[![license: MIT](https://img.shields.io/badge/license-MIT-111827)](LICENSE)
+![Python 3.13+](https://img.shields.io/badge/python-3.13%2B-111827?logo=python)
+![Vue 3](https://img.shields.io/badge/Vue-3-111827?logo=vuedotjs)
 
-Croovy is a privacy-focused search engine that delivers accurate results without tracking you. The frontend is built with Vue, the backend runs on Flask, and Redis handles search indexing because its NoSQL architecture is well-suited for fast, indexed lookups.
+**A search engine you run yourself.** Croovy crawls the sites you point it at,
+indexes them in Redis, and gives you a fast search page with no ads, no
+accounts and no tracking.
 
-## Tech Stack
+## How it works
 
-| Layer | Tool |
-|---|---|
-| Frontend | Vue |
-| Backend | Flask (Python 3) |
-| Database | Redis |
-
-## Installation
-
-### Prerequisites
-
-- Node.js and npm
-- Python 3 and pip
-- Redis
-
-### Steps
-
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/dincertekin/croovy.git
-   cd croovy/
-   ```
-
-2. Install frontend dependencies:
-   ```bash
-   cd client/ && npm install
-   ```
-
-3. Install backend dependencies:
-   ```bash
-   cd server/ && pip install -r requirements.txt
-   ```
-
-## Usage
-
-Start Redis first, then the backend, then the frontend:
-
-```bash
-redis-server
-flask run
-npm run dev
+```
+database/   crawler  ──►  pages stored as JSON in Redis  ──►  RediSearch full-text index
+backend/    Flask API: POST /search queries the index (titles weigh 5× more than text)
+frontend/   Vue + Tailwind search page that calls the API
 ```
 
-If Redis isn't responding, verify it's running before starting the backend:
+## Run it
+
+Requires Python 3.13+ with [Poetry](https://python-poetry.org), Node.js, and
+[Redis Stack](https://redis.io/docs/latest/operate/oss_and_stack/install/install-stack/)
+(Redis with the JSON and Search modules).
+
 ```bash
-redis-cli ping
+git clone https://github.com/dincertekin/croovy.git
+cd croovy
 ```
+
+**1. Start Redis Stack.** The crawler stores pages on port `6379` and the
+search index lives on port `6380`:
+
+```bash
+redis-stack-server --port 6379 --daemonize yes
+redis-stack-server --port 6380 --daemonize yes
+```
+
+**2. Create the index and crawl some pages:**
+
+```bash
+cd database && poetry install && cd src
+poetry run python main.py init-index
+poetry run python main.py crawl --url https://example.com --max 50
+```
+
+**3. Start the API** on http://127.0.0.1:6000:
+
+```bash
+cd backend && poetry install && cd src
+poetry run python app.py
+```
+
+**4. Start the search page:**
+
+```bash
+cd frontend && npm install && npm run dev
+```
+
+The backend reads `REDIS_HOST`, `REDIS_DATA_PORT`, `REDIS_SEARCH_PORT` and
+`REDIS_INDEX_NAME` from the environment; the frontend reads
+`VITE_API_BASE_URL` from `frontend/.env`.
+
+> **Known issue:** the crawler (`database/src/crawler/queue.py`) and the index
+> (`database/src/indexer/setup_index.py`) have their ports hard-coded to
+> different Redis servers, so freshly crawled pages don't show up in search
+> yet.
 
 ## Contributing
 
-Contributions are welcome! To get started:
-
-1. Fork the repository.
-2. Create a new branch (`git checkout -b feature/your-feature`).
-3. Commit your changes (`git commit -m 'Add your feature'`).
-4. Push to the branch (`git push origin feature/your-feature`).
-5. Open a Pull Request.
-
-For major changes, please open an issue first to discuss what you'd like to change.
+Issues and pull requests are welcome. For bigger changes, please open an
+issue first.
 
 ## License
 
-[MIT License](./LICENSE)
+[MIT](LICENSE)
