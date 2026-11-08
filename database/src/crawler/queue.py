@@ -1,7 +1,8 @@
 import redis
+from config import Config
 
 class RedisCrawlQueue:
-    def __init__(self, host='localhost', port=6379):
+    def __init__(self, host=Config.REDIS_HOST, port=Config.REDIS_PORT):
         self.client = redis.Redis(host=host, port=port, decode_responses=True)
         self.queue_key = "crawler:queue"
         self.visited_key = "crawler:visited"

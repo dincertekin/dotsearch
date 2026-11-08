@@ -1,6 +1,7 @@
 import redis
+from config import Config
 
-def create_search_index(host='localhost', port=6380, index_name='my_index'):
+def create_search_index(host=Config.REDIS_HOST, port=Config.REDIS_PORT, index_name=Config.INDEX_NAME):
     client = redis.Redis(host=host, port=port, decode_responses=True)
 
     try:

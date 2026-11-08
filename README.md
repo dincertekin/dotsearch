@@ -27,12 +27,12 @@ git clone https://github.com/dincertekin/croovy.git
 cd croovy
 ```
 
-**1. Start Redis Stack.** The crawler stores pages on port `6379` and the
-search index lives on port `6380`:
+**1. Start Redis Stack.** One server holds the crawled pages and the search
+index:
 
 ```bash
-redis-stack-server --port 6379 --daemonize yes
-redis-stack-server --port 6380 --daemonize yes
+redis-stack-server --daemonize yes
+# or: docker run -d -p 6379:6379 redis/redis-stack-server
 ```
 
 **2. Create the index and crawl some pages:**
@@ -56,14 +56,9 @@ poetry run python app.py
 cd frontend && npm install && npm run dev
 ```
 
-The backend reads `REDIS_HOST`, `REDIS_DATA_PORT`, `REDIS_SEARCH_PORT` and
-`REDIS_INDEX_NAME` from the environment; the frontend reads
-`VITE_API_BASE_URL` from `frontend/.env`.
-
-> **Known issue:** the crawler (`database/src/crawler/queue.py`) and the index
-> (`database/src/indexer/setup_index.py`) have their ports hard-coded to
-> different Redis servers, so freshly crawled pages don't show up in search
-> yet.
+The crawler and the API connect to `localhost:6379` by default. Set
+`REDIS_HOST`, `REDIS_PORT` and `REDIS_INDEX_NAME` to change that; the
+frontend reads `VITE_API_BASE_URL` from `frontend/.env`.
 
 ## Contributing
 
