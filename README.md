@@ -8,6 +8,16 @@
 indexes them in Redis, and gives you a fast search page with no ads, no
 accounts and no tracking.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/home-dark.png">
+  <img src="docs/home-light.png" alt="The search page, suggesting searches while typing">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/results-dark.png">
+  <img src="docs/results-light.png" alt="Search results with matching words in bold">
+</picture>
+
 ## Run it
 
 You need [Docker](https://docs.docker.com/get-started/get-docker/).
