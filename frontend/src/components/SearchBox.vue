@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, useId, watch } from 'vue'
-import { Search } from '@lucide/vue'
+import { Search, X } from '@lucide/vue'
 import { useSuggestions } from '../useSuggestions'
 
 const props = defineProps({ query: String, large: Boolean })
@@ -29,6 +29,12 @@ function onInput(event) {
   typed.value = event.target.value
   active.value = -1
   load(typed.value)
+}
+
+function clear() {
+  typed.value = ''
+  hide()
+  input.value.focus()
 }
 
 function search(query) {
@@ -91,18 +97,28 @@ onUnmounted(() => window.removeEventListener('keydown', focusOnSlash))
       :aria-controls="listId"
       :aria-activedescendant="active >= 0 ? `${listId}-${active}` : undefined"
       class="w-full rounded-full border-2 border-gray-400 bg-white placeholder:text-gray-600 hover:border-gray-500 focus:border-ink focus:outline-none dark:border-gray-500 dark:bg-night-raised dark:placeholder:text-gray-400 dark:hover:border-gray-400 dark:focus:border-white"
-      :class="large ? 'h-16 pr-18 pl-7 text-xl' : 'h-13 pr-15 pl-5 text-lg'"
+      :class="large ? 'h-14 pr-24 pl-6 text-lg' : 'h-12 pr-22 pl-5'"
       @input="onInput"
       @keydown="onKeydown"
       @blur="hide"
     />
     <button
+      v-if="text"
+      type="button"
+      aria-label="Clear search"
+      class="absolute inset-y-0 grid w-10 cursor-pointer place-items-center text-gray-600 hover:text-ink dark:text-gray-400 dark:hover:text-white"
+      :class="large ? 'right-13' : 'right-11'"
+      @click="clear"
+    >
+      <X class="size-5" aria-hidden="true" />
+    </button>
+    <button
       type="submit"
       aria-label="Search"
       class="absolute grid cursor-pointer place-items-center rounded-full bg-dot text-white hover:bg-dot-strong"
-      :class="large ? 'top-2 right-2 size-12' : 'top-1.5 right-1.5 size-10'"
+      :class="large ? 'top-1.5 right-1.5 size-11' : 'top-1.5 right-1.5 size-9'"
     >
-      <Search :class="large ? 'size-6' : 'size-5'" :stroke-width="2.75" aria-hidden="true" />
+      <Search :class="large ? 'size-5' : 'size-4.5'" :stroke-width="2.75" aria-hidden="true" />
     </button>
 
     <!-- mousedown.prevent keeps the focus in the input, so blur doesn't close the list before the click -->
@@ -120,11 +136,11 @@ onUnmounted(() => window.removeEventListener('keydown', focusOnSlash))
         :key="suggestion"
         role="option"
         :aria-selected="i === active"
-        class="flex min-h-11 cursor-pointer items-center gap-3 px-5 py-2 text-lg leading-snug"
-        :class="i === active ? 'bg-gray-200 dark:bg-gray-700' : 'hover:bg-gray-100 dark:hover:bg-gray-800'"
+        class="flex min-h-11 cursor-pointer items-center gap-3 py-2 pr-5 leading-snug"
+        :class="[large ? 'pl-5.5' : 'pl-4.5', i === active ? 'bg-gray-200 dark:bg-gray-700' : 'hover:bg-gray-100 dark:hover:bg-gray-800']"
         @click="search(suggestion)"
       >
-        <Search class="size-5 shrink-0 text-gray-600 dark:text-gray-400" aria-hidden="true" />
+        <Search class="size-4.5 shrink-0 text-gray-600 dark:text-gray-400" aria-hidden="true" />
         <span class="min-w-0 break-words">{{ suggestion }}</span>
       </li>
     </ul>

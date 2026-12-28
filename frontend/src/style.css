@@ -12,11 +12,18 @@
   --color-ink: #16181d;
   --color-night: #121419;
   --color-night-raised: #1d2027;
+
+  --animate-hop: hop 0.9s ease-in-out infinite;
+  @keyframes hop {
+    0%, 60%, 100% { transform: none; }
+    30% { transform: translateY(-0.375rem); }
+  }
 }
 
 @layer base {
   html {
     color-scheme: light;
+    scrollbar-gutter: stable; /* pages with and without a scrollbar line up */
     @apply bg-white text-ink;
   }
   html.dark {

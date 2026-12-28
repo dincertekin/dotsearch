@@ -6,7 +6,9 @@ export function useSearch() {
   const query = ref('')
   const page = ref(1)
   const data = ref(null)
+  const shown = ref('') // the search that data belongs to
   const error = ref('')
+  const loading = ref(false)
   let request = null
 
   async function load() {
@@ -17,17 +19,28 @@ export function useSearch() {
 
     // Drop the previous search so a slow answer can't replace a newer one
     request?.abort()
-    data.value = null
     error.value = ''
-    if (!query.value) return
+    loading.value = false
+    if (!query.value) {
+      data.value = null
+      return
+    }
 
+    // The previous results stay visible until the new ones are here
+    loading.value = true
     const current = (request = new AbortController())
     try {
       const result = await fetchSearchResults(query.value, page.value, current.signal)
-      if (current === request) data.value = result
+      if (current !== request) return
+      data.value = result
+      shown.value = query.value
+      window.scrollTo(0, 0)
     } catch (err) {
-      if (!current.signal.aborted) error.value = err.message
+      if (current.signal.aborted) return
+      error.value = err.message
+      data.value = null
     }
+    loading.value = false
   }
 
   function go(newQuery, newPage = 1) {
@@ -36,7 +49,6 @@ export function useSearch() {
     if (newPage > 1) params.set('page', newPage)
     const search = params.toString()
     history.pushState(null, '', search ? `/?${search}` : '/')
-    window.scrollTo(0, 0)
     load()
   }
 
@@ -46,5 +58,5 @@ export function useSearch() {
   })
   onUnmounted(() => window.removeEventListener('popstate', load))
 
-  return { query, page, data, error, go }
+  return { query, data, shown, error, loading, go }
 }
