@@ -64,6 +64,15 @@ The API only accepts connections from your own machine. Set `API_HOST=0.0.0.0`
 to open it to your network, and `API_DEBUG=1` to turn on Flask's debug mode
 while developing. Don't use both together: the debugger can run code.
 
+## Tests
+
+```bash
+cd backend && poetry run pytest
+```
+
+The tests search a temporary index, so they need Redis Stack running and are
+skipped without it.
+
 ## Contributing
 
 Issues and pull requests are welcome. For bigger changes, please open an

@@ -22,12 +22,13 @@ def execute_search(query: str):
 
     try:
         search_results = redis_search_client.execute_command(
-            'FT.SEARCH', Config.INDEX_NAME, f"{escaped_query}*"
+            'FT.SEARCH', Config.INDEX_NAME, f"{escaped_query}*",
+            'RETURN', '2', 'title', 'description'
         )
 
         formatted_results = []
         for i in range(1, len(search_results), 2):
-            url = search_results[i]
+            url = search_results[i].removeprefix('url:')
             fields = search_results[i + 1]
 
             result_dict = {}
@@ -36,8 +37,8 @@ def execute_search(query: str):
 
             formatted_results.append({
                 'url': url,
-                'title': result_dict.get('title', 'No title'),
-                'description': result_dict.get('description', 'No description available'),
+                'title': result_dict.get('title') or 'No title',
+                'description': result_dict.get('description') or 'No description available',
             })
 
         return {
