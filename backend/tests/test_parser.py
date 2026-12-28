@@ -9,6 +9,9 @@ from dotsearch.parser import normalize_url, parse_page, parse_robots
     ('http://example.com:8080/a?id=1', 'http://example.com:8080/a?id=1'),
     ('/about', 'https://base.test/about'),
     ('?page=2', 'https://base.test/dir/?page=2'),
+    ('/ışık?q=ş', 'https://base.test/%C4%B1%C5%9F%C4%B1k?q=%C5%9F'),
+    ('/%C4%B1%C5%9F%C4%B1k', 'https://base.test/%C4%B1%C5%9F%C4%B1k'),
+    ('https://çiçek.com', 'https://xn--iek-1lab.com/'),
     ('mailto:a@example.com', None),
     ('javascript:void(0)', None),
     ('http://[broken', None),
@@ -54,3 +57,27 @@ def test_encoding_from_header():
 
 def test_robots_none_means_noindex_and_nofollow():
     assert {'noindex', 'nofollow'} <= parse_robots('none')
+
+
+def test_menus_and_controls_are_left_out():
+    page = parse_page('''<body><div role="navigation">next | previous</div>
+        <label>Theme <select><option>Auto</option></select></label><button>Copy</button>
+        <h1>Title ¶</h1><p>Text</p></body>''', 'https://site.test/')
+    assert page.content == 'Title Text'
+
+
+def test_main_is_preferred_unless_it_is_nearly_empty():
+    text = 'word ' * 50
+    assert parse_page(f'<div>Ad</div><main>{text}</main>', 'https://site.test/').content == text.strip()
+    assert parse_page('<div>Article</div><main>Loading</main>', 'https://site.test/').content == 'Article Loading'
+
+
+@pytest.mark.parametrize('html, language', [
+    ('<html lang="tr-TR"><p>Merhaba', 'tr'),
+    ('<html lang="en"><p>Işık ve gölge üzerine yazılmış şiirler', 'tr'),
+    ('<html lang="en-US"><p>Hello', 'en'),
+    ('<html lang="de"><p>Hallo', ''),
+    ('<p>Hello', 'en'),
+])
+def test_language(html, language):
+    assert parse_page(html, 'https://site.test/').language == language

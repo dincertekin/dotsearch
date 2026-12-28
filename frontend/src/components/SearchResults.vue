@@ -4,6 +4,15 @@ import { computed } from 'vue'
 const props = defineProps({ data: Object, query: String })
 defineEmits(['page'])
 
+// Show /ışık instead of /%C4%B1%C5%9F%C4%B1k
+function readable(url) {
+  try {
+    return decodeURI(url)
+  } catch {
+    return url
+  }
+}
+
 const lastPage = computed(() => Math.ceil(props.data.total / props.data.page_size))
 </script>
 
@@ -15,7 +24,7 @@ const lastPage = computed(() => Math.ceil(props.data.total / props.data.page_siz
 
     <article v-for="result in data.results" :key="result.url" class="mb-6">
       <a :href="result.url" class="group block">
-        <span class="mb-0.5 block truncate text-xs text-gray-500 dark:text-gray-400">{{ result.url }}</span>
+        <span class="mb-0.5 block truncate text-xs text-gray-500 dark:text-gray-400">{{ readable(result.url) }}</span>
         <h2 class="text-xl font-medium text-blue-700 group-hover:underline dark:text-blue-400">
           {{ result.title }}
         </h2>

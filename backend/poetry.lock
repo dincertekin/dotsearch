@@ -520,6 +520,18 @@ socks = ["PySocks (>=1.5.6,!=1.5.7)"]
 use-chardet-on-py3 = ["chardet (>=3.0.2,<8)"]
 
 [[package]]
+name = "snowballstemmer"
+version = "3.2.1"
+description = "This package provides 38 stemmers for 36 languages generated from Snowball algorithms."
+optional = false
+python-versions = ">=3.3"
+groups = ["main"]
+files = [
+    {file = "snowballstemmer-3.2.1-py3-none-any.whl", hash = "sha256:694eb9753e14fb8ad77297fe440605711166191bdffe332027a36c58b5085d78"},
+    {file = "snowballstemmer-3.2.1.tar.gz", hash = "sha256:9fb598dd17dafe7b3679605b40aa54452dc5fad2fb67c860fffef05f67867fe7"},
+]
+
+[[package]]
 name = "soupsieve"
 version = "4.1.6"
 description = "A modern CSS selector implementation for Beautiful Soup."
@@ -598,4 +610,4 @@ watchdog = ["watchdog (>=2.3)"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.13,<4.0"
-content-hash = "ec7bd2a5dd1a10201002258e16ec666ac79624295a6e104e75e25e9ec7495e4d"
+content-hash = "ba661b78647af828a1d1c9fc63c4fe1f4299ad7e93541d43bb2adfee1a69d890"

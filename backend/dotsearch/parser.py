@@ -1,13 +1,20 @@
 from dataclasses import dataclass, field
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
+import requests
 from bs4 import BeautifulSoup
 
-from dotsearch.text import clean_text
+from dotsearch.text import clean_text, detect_language
 
 DEFAULT_PORTS = {'http': 80, 'https': 443}
 # Not part of what a page is about, so not worth indexing.
-IGNORED_TAGS = ['script', 'style', 'noscript', 'template', 'svg', 'nav', 'footer']
+IGNORED = (
+    'script, style, noscript, template, svg, iframe, dialog, '
+    'nav, footer, button, select, textarea, label, '
+    '[role=navigation], [role=banner], [role=contentinfo], [role=search], [role=dialog]'
+)
+# A shorter <main> is probably filled in by JavaScript, so use the whole page.
+MIN_MAIN_LENGTH = 200
 
 
 @dataclass
@@ -15,6 +22,7 @@ class Page:
     title: str
     description: str
     content: str
+    language: str
     canonical: str | None = None
     links: list[str] = field(default_factory=list)
     robots: set[str] = field(default_factory=set)
@@ -33,7 +41,12 @@ def normalize_url(url: str, base: str = '') -> str | None:
     host = f'[{parts.hostname}]' if ':' in parts.hostname else parts.hostname
     if port and port != DEFAULT_PORTS[parts.scheme]:
         host = f'{host}:{port}'
-    return urlunsplit((parts.scheme, host, parts.path or '/', parts.query, ''))
+    url = urlunsplit((parts.scheme, host, parts.path or '/', parts.query, ''))
+    try:
+        # Encodes /ışık and çiçek.com the way they are sent
+        return requests.Request('GET', url).prepare().url
+    except requests.RequestException:
+        return None
 
 
 def parse_robots(value: str) -> set[str]:
@@ -76,13 +89,22 @@ def parse_page(html: str | bytes, url: str, encoding: str | None = None) -> Page
         or url
     )
 
-    for tag in soup(IGNORED_TAGS):
+    for tag in soup.select(IGNORED):
         tag.decompose()
+    content = clean_text((soup.body or soup).get_text(' '))
+    main = soup.select_one('main, [role=main]')
+    if main:
+        main_content = clean_text(main.get_text(' '))
+        if len(main_content) >= MIN_MAIN_LENGTH:
+            content = main_content
+
+    declared = (soup.html.get('lang') or '') if soup.html else ''
 
     return Page(
         title=title,
         description=meta.get('description') or meta.get('og:description') or '',
-        content=clean_text((soup.body or soup).get_text(' ')),
+        content=content,
+        language=detect_language(declared, content),
         canonical=canonical,
         links=list(links),
         robots=robots,

@@ -1,7 +1,10 @@
+import time
+
 import pytest
 import redis
 
 from dotsearch.api import create_app
+from dotsearch.search import make_snippet
 from dotsearch.store import PageStore
 
 SITE = 'https://site.test'
@@ -30,9 +33,9 @@ def test_result_format(get):
             'url': f'{SITE}/zebra',
             'title': 'Zebra facts',
             'snippet': [
-                {'text': 'zebra has ', 'match': False},
+                {'text': 'A zebra has ', 'match': False},
                 {'text': 'stripes', 'match': True},
-                {'text': '. Vitamin C keeps it healthy. They were running... ', 'match': False},
+                {'text': '. Vitamin C keeps it healthy. They were running.', 'match': False},
             ],
         }],
     }
@@ -90,3 +93,52 @@ def test_redis_being_down():
     response = create_app(store).test_client().get('/api/search?q=zebra')
     assert response.status_code == 503
     assert response.get_json()['error']
+
+
+@pytest.mark.parametrize('query', [
+    'ışık', 'IŞIK', 'Işık', 'isik', 'ışıklar', 'ışıkları', 'istanbul', 'İSTANBUL', "İstanbul'da",
+    'kitap', 'kitaplarımızdan', 'KİTAPLAR', 'güzel', 'guzel', 'güz', 'ışık ve gölge',
+])
+def test_turkish(store, wait_for_index, query):
+    store.save(f'{SITE}/tr', 'Işıklar', '', 'İstanbul güzel. Kitabı okudum, gölge.', 'tr')
+    wait_for_index(store, 1)
+    client = create_app(store).test_client()
+    assert urls(client.get('/api/search', query_string={'q': query})) == ['/tr']
+
+
+def test_snippet_shows_text_around_matches():
+    content = 'start ' * 50 + 'Kitapları okudum. ' + 'middle ' * 50 + 'bir kitap daha ' + 'end ' * 50
+    snippet = make_snippet(content, {'kitap', 'kitap_tr'}, None)
+    assert [part['text'] for part in snippet if part['match']] == ['Kitapları', 'kitap']
+    text = ''.join(part['text'] for part in snippet)
+    assert text.startswith('… start') and text.endswith(' …')
+    assert len(text) < 450
+
+
+def test_pages_from_version_1_stay_searchable(store):
+    client = store.client
+    client.execute_command('FT.DROPINDEX', store.index)
+    client.execute_command('FT.CREATE', store.name, 'ON', 'HASH', 'PREFIX', '1', store.prefix,
+                           'SCHEMA', 'title', 'TEXT')
+    client.hset(f'{store.prefix}{SITE}/old', mapping={
+        'title': 'Zebras', 'description': '', 'content': 'stripes'})
+    store.create_index()
+    app = create_app(store).test_client()
+    for _ in range(100):  # existing pages are indexed in the background
+        if app.get('/api/search?q=zebra').get_json()['total']:
+            break
+        time.sleep(0.02)
+    assert urls(app.get('/api/search?q=zebra')) == ['/old']
+    assert store.name not in client.execute_command('FT._LIST')
+
+
+def test_index_can_be_created_by_two_processes_at_once(store, monkeypatch):
+    execute = store.client.execute_command
+
+    def no_index_yet(*args, **options):
+        if args[0] == 'FT.INFO':
+            raise redis.ResponseError('Unknown index name')
+        return execute(*args, **options)
+
+    monkeypatch.setattr(store.client, 'execute_command', no_index_yet)
+    store.create_index()

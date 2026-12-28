@@ -19,7 +19,8 @@ def store():
     store = PageStore(client, f'dotsearch-test-{uuid.uuid4().hex}')
     store.create_index()
     yield store
-    client.execute_command('FT.DROPINDEX', store.index, 'DD')
+    client.execute_command('FT.DROPINDEX', store.index)
+    client.delete(*client.scan_iter(f'{store.name}:*'), store.aliases_key)
 
 
 @pytest.fixture
