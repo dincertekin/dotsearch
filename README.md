@@ -60,6 +60,10 @@ The crawler and the API connect to `localhost:6379` by default. Set
 `REDIS_HOST`, `REDIS_PORT` and `REDIS_INDEX_NAME` to change that; the
 frontend reads `VITE_API_BASE_URL` from `frontend/.env`.
 
+The API only accepts connections from your own machine. Set `API_HOST=0.0.0.0`
+to open it to your network, and `API_DEBUG=1` to turn on Flask's debug mode
+while developing. Don't use both together: the debugger can run code.
+
 ## Contributing
 
 Issues and pull requests are welcome. For bigger changes, please open an
