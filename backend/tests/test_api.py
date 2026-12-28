@@ -1,4 +1,5 @@
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 import redis
@@ -19,6 +20,15 @@ def get(store, wait_for_index):
     wait_for_index(store, 2)
     client = create_app(store).test_client()
     return lambda **params: client.get('/api/search', query_string=params)
+
+
+def indexes(store):
+    return [index for index in store.client.execute_command('FT._LIST') if index.startswith(store.name)]
+
+
+def drop_index(store):
+    for index in indexes(store):
+        store.client.execute_command('FT.DROPINDEX', index)
 
 
 def urls(response):
@@ -115,10 +125,10 @@ def test_snippet_shows_text_around_matches():
     assert len(text) < 320
 
 
-@pytest.mark.parametrize('version', ['', ':v2'])
+@pytest.mark.parametrize('version', ['', ':v2', ':v3'])
 def test_pages_from_older_versions_stay_searchable(store, version):
     client = store.client
-    client.execute_command('FT.DROPINDEX', store.index)
+    drop_index(store)
     old_index = store.name + version
     client.execute_command('FT.CREATE', old_index, 'ON', 'HASH', 'PREFIX', '1', store.prefix,
                            'SCHEMA', 'title', 'TEXT')
@@ -132,16 +142,46 @@ def test_pages_from_older_versions_stay_searchable(store, version):
         time.sleep(0.02)
     assert urls(app.get('/api/search?q=zebra')) == ['/old']
     assert old_index not in client.execute_command('FT._LIST')
-    assert client.hget(f'{store.prefix}{SITE}/old', 'links') == 'https://a.test/\nhttps://b.test/'
+    assert client.hget(f'{store.prefix}{SITE}/old', 'links') == ''
 
 
-def test_index_can_be_created_by_two_processes_at_once(store, monkeypatch):
-    execute = store.client.execute_command
+def test_index_can_be_created_by_two_processes_at_once(store):
+    drop_index(store)
+    with ThreadPoolExecutor() as pool:
+        list(pool.map(lambda _: store.create_index(), range(4)))
+    assert len(indexes(store)) == 1
 
-    def no_index_yet(*args, **options):
-        if args[0] == 'FT.INFO':
-            raise redis.ResponseError('Unknown index name')
-        return execute(*args, **options)
 
-    monkeypatch.setattr(store.client, 'execute_command', no_index_yet)
-    store.create_index()
+def test_rebuilt_index_has_the_same_pages_and_clean_statistics(store, get):
+    for _ in range(20):
+        store.save(f'{SITE}/zebra', 'Zebra facts', '', 'stripes')
+    store.rebuild_index()
+    assert urls(get(q='stripes')) == ['/zebra']
+    assert len(indexes(store)) == 1
+    explained = str(store.client.execute_command(
+        'FT.SEARCH', store.index, 'stripes', 'SCORER', 'BM25STD', 'WITHSCORES', 'EXPLAINSCORE'))
+    # One of two pages has the word: ln(1 + (2 - 1 + 0.5) / (1 + 0.5))
+    assert 'IDF 0.69' in explained
+
+
+def test_equal_results_do_not_repeat_on_the_next_page(store, wait_for_index):
+    for number in range(40):
+        store.save(f'{SITE}/{number:02}', 'Lion', '', 'lion')
+    wait_for_index(store, 40)
+    client = create_app(store).test_client()
+    found = [url for page in range(1, 5) for url in urls(client.get(f'/api/search?q=lion&page={page}'))]
+    assert found == [f'/{number:02}' for number in range(40)]
+
+
+def test_title_matches_come_first(store, wait_for_index):
+    store.save(f'{SITE}/mentions', 'Other', '', 'zebra ' * 30)
+    store.save(f'{SITE}/about', 'Zebra', '', 'they have stripes and live in Africa')
+    wait_for_index(store, 2)
+    assert urls(create_app(store).test_client().get('/api/search?q=zebra')) == ['/about', '/mentions']
+
+
+def test_whole_words_beat_partial_words(store, wait_for_index):
+    store.save(f'{SITE}/partial', 'Listesi', '', 'listesi ' * 5, 'tr')
+    store.save(f'{SITE}/whole', 'Other', '', 'one list here')
+    wait_for_index(store, 2)
+    assert urls(create_app(store).test_client().get('/api/search?q=list')) == ['/whole', '/partial']

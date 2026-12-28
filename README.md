@@ -61,8 +61,13 @@ backend/    dotsearch crawl   fetches pages and saves them in Redis
 frontend/   Vue + Tailwind search page
 ```
 
-Redis Stack keeps the pages and does the full-text search. A match in the title
-counts 5×, in the description 2×.
+Redis Stack keeps the pages and does the full-text search. Exact words count most,
+and more so in the title.
+
+After each crawl, pages are ranked by the links between them with
+[PageRank](https://en.wikipedia.org/wiki/PageRank): a link from a page that is
+linked a lot counts more. Links in menus and footers don't count. The rank raises
+a page's score by up to 11%, so pages that fit the search better still come first.
 
 Searches ignore accents and match other forms of a word in English and Turkish:
 `isik` finds "Işıklar" and `kitap` finds "kitaplarımızdan". In other languages,

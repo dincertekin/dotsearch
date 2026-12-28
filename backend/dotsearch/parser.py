@@ -28,6 +28,8 @@ class Page:
     canonical: str | None = None
     headings: list[str] = field(default_factory=list)
     links: list[str] = field(default_factory=list)
+    # Links in the text itself. Menus link to every page, which says little about them.
+    content_links: list[str] = field(default_factory=list)
     robots: set[str] = field(default_factory=set)
 
 
@@ -58,6 +60,16 @@ def parse_robots(value: str) -> set[str]:
     return rules | {'noindex', 'nofollow'} if 'none' in rules else rules
 
 
+def find_links(tag, base: str) -> list[str]:
+    links = {}  # a dict keeps the order links appear in
+    for anchor in tag.find_all('a', href=True):
+        if 'nofollow' not in (anchor.get('rel') or []):
+            link = normalize_url(anchor['href'], base)
+            if link:
+                links[link] = True
+    return list(links)
+
+
 def visible_text(tag) -> str:
     """The text of an element, without the gaps that inline tags leave: 'a link .'"""
     text = clean_text(tag.get_text(' '))
@@ -81,12 +93,7 @@ def parse_page(html: str | bytes, url: str, encoding: str | None = None) -> Page
     base_tag = soup.find('base', href=True)
     base = urljoin(url, base_tag['href']) if base_tag else url
 
-    links = {}  # a dict keeps the order links appear in
-    for anchor in soup.find_all('a', href=True):
-        if 'nofollow' not in (anchor.get('rel') or []):
-            link = normalize_url(anchor['href'], base)
-            if link:
-                links[link] = True
+    links = find_links(soup, base)
 
     canonical_tag = soup.find('link', rel='canonical', href=True)
     canonical = normalize_url(canonical_tag['href'], base) if canonical_tag else None
@@ -101,12 +108,13 @@ def parse_page(html: str | bytes, url: str, encoding: str | None = None) -> Page
 
     for tag in soup.select(IGNORED):
         tag.decompose()
-    content = visible_text(soup.body or soup)
+    body = soup.body or soup
+    content = visible_text(body)
     main = soup.select_one('main, [role=main]')
     if main:
         main_content = visible_text(main)
         if len(main_content) >= MIN_MAIN_LENGTH:
-            content = main_content
+            body, content = main, main_content
 
     headings = [clean_text(tag.get_text(' ')) for tag in soup.find_all(['h1', 'h2', 'h3'], limit=MAX_HEADINGS)]
 
@@ -119,6 +127,7 @@ def parse_page(html: str | bytes, url: str, encoding: str | None = None) -> Page
         language=detect_language(declared, content),
         headings=[heading for heading in headings if heading],
         canonical=canonical,
-        links=list(links),
+        links=links,
+        content_links=find_links(body, base),
         robots=robots,
     )

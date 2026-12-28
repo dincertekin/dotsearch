@@ -118,8 +118,8 @@ class Crawler:
             page = parse_page(html, url, response.encoding if has_charset else None)
 
         rules = page.robots | header_rules
-        links = [] if 'nofollow' in rules else page.links
-        self.enqueue(links)
+        nofollow = 'nofollow' in rules
+        self.enqueue([] if nofollow else page.links)
 
         if 'noindex' in rules:
             self.store.delete(url)
@@ -134,7 +134,7 @@ class Crawler:
             url = page.canonical
 
         self.store.save(url, page.title, page.description, page.content,
-                        page.language, links, page.headings)
+                        page.language, [] if nofollow else page.content_links, page.headings)
         return is_new
 
     def enqueue(self, urls: list[str]):

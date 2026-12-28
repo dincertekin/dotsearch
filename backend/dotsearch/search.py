@@ -4,26 +4,30 @@ from dotsearch.text import WORD, fold, query_terms
 PAGE_SIZE = 10
 SCAN_LENGTH = 200_000  # characters of a page searched for a snippet
 FRAGMENTS = 2
+# How much a match counts compared with the exact word
+ROOT_WEIGHT = 0.2  # 'lists' for 'list'
+PREFIX_WEIGHT = 0.1  # 'listing' for 'list'
+TITLE_WEIGHT = 3  # added when the title has the word, on top of the text
 BEFORE, AFTER = 40, 110  # characters shown around a match
 
 
 def search(store: PageStore, words: list[str], page: int = 1) -> dict:
-    """Find pages with all words, or with any of them if none has all."""
+    """Find pages with all words, or with any of them if none has all.
+
+    The order depends on how well the text matches and on the page's rank.
+    """
     if not words:
         return result_page(0, page, [])
 
     # Also match the last word as a prefix; that needs at least 2 characters.
     prefix = fold(words[-1]) if len(fold(words[-1])) >= 2 else None
-    groups = [query_terms(word) for word in words]
-    queries = ['|'.join(sorted(group)) for group in groups]
-    if prefix:
-        queries[-1] += f'|{prefix}*'
+    queries = [word_query(word) for word in words[:-1]] + [word_query(words[-1], prefix)]
 
-    total, rows = run_query(store, ' '.join(f'({query})' for query in queries), page)
+    total, rows = run_query(store, ' '.join(queries), page)
     if total == 0 and len(words) > 1:
         total, rows = run_query(store, '|'.join(queries), page)
 
-    wanted = set().union(*groups)
+    wanted = set().union(*map(query_terms, words))
     results = []
     for url, title, description, content in rows:
         snippet = make_snippet(content, wanted, prefix)
@@ -33,26 +37,58 @@ def search(store: PageStore, words: list[str], page: int = 1) -> dict:
     return result_page(total, page, results)
 
 
+def word_query(word: str, prefix: str | None = None) -> str:
+    """Match one word, and count each way of matching by its weight.
+
+    RediSearch is picky here: it ignores weights in optional (~) parts, spreads
+    the weight of a nested group over its parent, and wants fields to come first.
+    """
+    exact = fold(word)
+    roots = sorted(query_terms(word) - {exact})
+    parts = [
+        weighted(f'@title_terms:({exact})', TITLE_WEIGHT),
+        *(weighted(f'@title_terms:({root})', TITLE_WEIGHT * ROOT_WEIGHT) for root in roots),
+        f'({exact})',
+        *(weighted(root, ROOT_WEIGHT) for root in roots),
+    ]
+    if prefix:
+        parts.append(weighted(f'{prefix}*', PREFIX_WEIGHT))
+    return f'({"|".join(parts)})'
+
+
+def weighted(term: str, weight: float) -> str:
+    return f'(({term})=>{{$weight:{weight:g}}})'
+
+
 def result_page(total: int, page: int, results: list[dict]) -> dict:
     return {'total': total, 'page': page, 'page_size': PAGE_SIZE, 'results': results}
 
 
 def run_query(store: PageStore, query: str, page: int) -> tuple[int, list[tuple]]:
-    total, *rows = store.client.execute_command(
-        'FT.SEARCH', store.index, query,
-        'RETURN', '3', 'title', 'description', 'content',
-        'SCORER', 'BM25STD',
-        'LIMIT', str((page - 1) * PAGE_SIZE), str(PAGE_SIZE),
-        'DIALECT', '2',
-    )
-    pages = []
-    for key, values in zip(rows[::2], rows[1::2]):
-        fields = dict(zip(values[::2], values[1::2]))
-        pages.append((
-            key.removeprefix(store.prefix),
-            fields.get('title', ''), fields.get('description', ''), fields.get('content', ''),
-        ))
-    return total, pages
+    start = (page - 1) * PAGE_SIZE
+    with store.client.pipeline(transaction=False) as pipe:
+        # VERBATIM because words already come with their roots
+        pipe.execute_command('FT.SEARCH', store.index, query, 'VERBATIM', 'LIMIT', '0', '0', 'DIALECT', '2')
+        # FT.SEARCH may order equal scores differently for each page of results,
+        # so results would repeat. Here equal scores are ordered by URL.
+        pipe.execute_command(
+            'FT.AGGREGATE', store.index, query, 'VERBATIM', 'SCORER', 'BM25STD', 'ADDSCORES',
+            'LOAD', '1', '@__key',
+            'SORTBY', '4', '@__score', 'DESC', '@__key', 'ASC', 'MAX', str(start + PAGE_SIZE),
+            'LIMIT', str(start), str(PAGE_SIZE),
+            'DIALECT', '2',
+        )
+        (total, *_), (_, *rows) = pipe.execute()
+
+    keys = [dict(zip(row[::2], row[1::2]))['__key'] for row in rows]
+    with store.client.pipeline(transaction=False) as pipe:
+        for key in keys:
+            pipe.hmget(key, 'title', 'description', 'content')
+        pages = pipe.execute()
+    return total, [
+        (key.removeprefix(store.prefix), *(field or '' for field in fields))
+        for key, fields in zip(keys, pages)
+    ]
 
 
 def make_snippet(content: str, wanted: set[str], prefix: str | None) -> list[dict]:

@@ -42,6 +42,7 @@ def test_parse_page():
     assert page.content == 'A zebra has stripes. B B again Ad'
     assert page.canonical == 'https://site.test/zebra'
     assert page.links == ['https://site.test/menu', 'https://site.test/b']
+    assert page.content_links == ['https://site.test/b']
     assert page.robots == {'noarchive', 'nofollow'}
 
 

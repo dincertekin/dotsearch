@@ -7,6 +7,7 @@ import waitress
 from dotsearch.api import create_app
 from dotsearch.crawler import Crawler
 from dotsearch.parser import normalize_url
+from dotsearch.rank import update_ranks
 from dotsearch.store import connect
 
 
@@ -23,7 +24,12 @@ def crawl(args):
     crawler = Crawler(store, args.urls, args.max, args.delay, args.external, args.restart)
     if crawler.resumed:
         print(f'Continuing the last crawl: {len(crawler.frontier)} pages waiting.')
-    saved = crawler.run()
+    try:
+        saved = crawler.run()
+    finally:  # also when it is stopped with Ctrl+C
+        print('Ranking pages by their links...')
+        update_ranks(store)
+        store.rebuild_index()
     print(f'Done: {saved} pages saved.')
     if len(crawler.frontier):
         print(f'{len(crawler.frontier)} pages still waiting. Run the same command to continue.')
