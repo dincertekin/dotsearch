@@ -5,8 +5,8 @@ search_bp = Blueprint('search', __name__)
 
 @search_bp.route('/search', methods=['POST'])
 def search():
-    req_data = request.get_json(silent=True) or {}
-    query = req_data.get('query', '')
+    req_data = request.get_json(silent=True)
+    query = req_data.get('query', '') if isinstance(req_data, dict) else ''
 
     result = execute_search(query)
 

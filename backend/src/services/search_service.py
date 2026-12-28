@@ -3,21 +3,34 @@ import redis
 from config import Config
 from services.redis_client import redis_search_client
 
-def escape_redis_search_query(query: str) -> str:
-    special_chars = r'[,.<>{}\[\]"\':;!@#$%^&*()\-+=~|/\\]'
-    return re.sub(f'({special_chars})', r'\\\1', query)
+# Characters RediSearch splits words on when indexing, plus backslash and
+# control characters. Splitting queries the same way keeps them matching.
+SEPARATORS = re.compile(r'[\x00-\x20,./(){}\[\]:;~!@#$%^&*\-=+|\'`"<>?\\]+')
 
-def execute_search(query: str):
+def build_search_query(query: str) -> str:
+    """Turn user input into a RediSearch query, or '' if it has no words."""
+    words = SEPARATORS.sub(' ', query).split()
+    # Match the last word as a prefix; RediSearch needs at least 2 characters.
+    if words and len(words[-1]) >= 2:
+        words[-1] += '*'
+    return ' '.join(words)
+
+def execute_search(query):
+    if not isinstance(query, str):
+        return {"error": "Query must be text.", "status": 400}
+
     sanitized_query = query.strip()
 
     if not (2 <= len(sanitized_query) <= 100):
         return {"error": "Query length must be between 2 and 100 characters.", "status": 400}
 
-    escaped_query = escape_redis_search_query(sanitized_query)
+    search_query = build_search_query(sanitized_query)
+    if not search_query:
+        return {"error": "Query must contain letters or numbers.", "status": 400}
 
     try:
         search_results = redis_search_client.execute_command(
-            'FT.SEARCH', Config.INDEX_NAME, f"{escaped_query}*",
+            'FT.SEARCH', Config.INDEX_NAME, search_query,
             'RETURN', '2', 'title', 'description'
         )
 
