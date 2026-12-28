@@ -43,7 +43,7 @@ poetry run python main.py init-index
 poetry run python main.py crawl --url https://example.com --max 50
 ```
 
-**3. Start the API** on http://127.0.0.1:6000:
+**3. Start the API** on http://127.0.0.1:8000:
 
 ```bash
 cd backend && poetry install && cd src
