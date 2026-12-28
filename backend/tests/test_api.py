@@ -112,7 +112,7 @@ def test_snippet_shows_text_around_matches():
     assert [part['text'] for part in snippet if part['match']] == ['Kitapları', 'kitap']
     text = ''.join(part['text'] for part in snippet)
     assert text.startswith('… start') and text.endswith(' …')
-    assert len(text) < 450
+    assert len(text) < 320
 
 
 @pytest.mark.parametrize('version', ['', ':v2'])

@@ -87,3 +87,8 @@ def test_headings_outside_menus():
     page = parse_page('<nav><h2>Menu</h2></nav><h1>One ¶</h1><h2></h2><h3>Two <i>three</i></h3><h4>Four</h4>',
                       'https://site.test/')
     assert page.headings == ['One', 'Two three']
+
+
+def test_inline_tags_leave_no_gaps_before_punctuation():
+    page = parse_page('<p>See <a>this</a>, (<i>or</i>) <a>that</a>. Use .env</p>', 'https://site.test/')
+    assert page.content == 'See this, (or) that. Use .env'

@@ -4,7 +4,7 @@ from dotsearch.text import WORD, fold, query_terms
 PAGE_SIZE = 10
 SCAN_LENGTH = 200_000  # characters of a page searched for a snippet
 FRAGMENTS = 2
-BEFORE, AFTER = 60, 140  # characters shown around a match
+BEFORE, AFTER = 40, 110  # characters shown around a match
 
 
 def search(store: PageStore, words: list[str], page: int = 1) -> dict:

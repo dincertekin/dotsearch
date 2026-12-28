@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass, field
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
@@ -57,6 +58,13 @@ def parse_robots(value: str) -> set[str]:
     return rules | {'noindex', 'nofollow'} if 'none' in rules else rules
 
 
+def visible_text(tag) -> str:
+    """The text of an element, without the gaps that inline tags leave: 'a link .'"""
+    text = clean_text(tag.get_text(' '))
+    text = re.sub(r' ([.,)\]])(?= |$)', r'\1', text)
+    return re.sub(r'(?<= )([(\[]) ', r'\1', text)
+
+
 def parse_page(html: str | bytes, url: str, encoding: str | None = None) -> Page:
     options = {'from_encoding': encoding} if isinstance(html, bytes) else {}
     soup = BeautifulSoup(html, 'html.parser', **options)
@@ -93,10 +101,10 @@ def parse_page(html: str | bytes, url: str, encoding: str | None = None) -> Page
 
     for tag in soup.select(IGNORED):
         tag.decompose()
-    content = clean_text((soup.body or soup).get_text(' '))
+    content = visible_text(soup.body or soup)
     main = soup.select_one('main, [role=main]')
     if main:
-        main_content = clean_text(main.get_text(' '))
+        main_content = visible_text(main)
         if len(main_content) >= MIN_MAIN_LENGTH:
             content = main_content
 
