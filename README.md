@@ -47,6 +47,7 @@ command again. Once a site is finished, the next run refreshes its pages.
 ```
 backend/    dotsearch crawl   fetches pages and saves them in Redis
             dotsearch serve   answers GET /api/search?q=zebra&page=1
+                              and GET /api/suggest?q=zeb
 frontend/   Vue + Tailwind search page
 ```
 
@@ -56,6 +57,9 @@ counts 5×, in the description 2×.
 Searches ignore accents and match other forms of a word in English and Turkish:
 `isik` finds "Işıklar" and `kitap` finds "kitaplarımızdan". In other languages,
 words match as they are written.
+
+Suggestions come from the titles and headings of your own pages. What you type is
+not stored or sent anywhere else.
 
 ## Develop
 
@@ -87,4 +91,7 @@ issue first.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The page uses the
+[Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/) and
+[Figtree](https://github.com/erikdkennedy/figtree) fonts (SIL Open Font License)
+and [Lucide](https://lucide.dev) icons (ISC).
