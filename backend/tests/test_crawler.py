@@ -125,3 +125,12 @@ def test_external_links_never_reach_the_local_network(store, site):
     assert '/admin' not in site.requested
     assert not is_public('http://192.168.1.1/')
     assert is_public('http://1.1.1.1/')
+
+
+def test_external_option_follows_links_to_other_sites(store, site, monkeypatch):
+    monkeypatch.setattr('dotsearch.crawler.is_public', lambda url: True)
+    other = site.url.replace('127.0.0.1', 'localhost')
+    site.pages |= {'/': f'<a href="{other}/there">there</a>', '/there': 'there'}
+    assert crawl(store, site) == 1
+    assert crawl(store, site, external=True) == 2
+    assert store.client.exists(f'{store.prefix}{other}/there')
