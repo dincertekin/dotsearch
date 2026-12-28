@@ -1,3 +1,29 @@
 @import "tailwindcss";
+@import "@fontsource-variable/atkinson-hyperlegible-next";
 
 @custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* Made by the Braille Institute to be easy to read with low vision */
+  --font-sans: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
+
+  --color-dot: #f0442c;
+  --color-dot-strong: #d63318;
+  --color-ink: #16181d;
+  --color-night: #121419;
+  --color-night-raised: #1d2027;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    @apply bg-white text-ink;
+  }
+  html.dark {
+    color-scheme: dark;
+    @apply bg-night text-gray-100;
+  }
+  :focus-visible {
+    @apply outline-3 outline-offset-2 outline-blue-600 dark:outline-blue-300;
+  }
+}

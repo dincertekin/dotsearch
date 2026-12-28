@@ -10,6 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-next": "^6.0.0",
     "@lucide/vue": "^1.96.0",
     "@vueuse/core": "^14.4.0",
     "vue": "^3.5.41"
