@@ -1,12 +1,29 @@
-# dotsearch
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
+    <img src="docs/logo-light.svg" alt="dotsearch logo" width="280">
+  </picture>
+  <h1>dotsearch</h1>
+  <p>A search engine you run yourself.</p>
+</div>
 
-[![license: MIT](https://img.shields.io/badge/license-MIT-111827)](LICENSE)
-![Python 3.13+](https://img.shields.io/badge/python-3.13%2B-111827?logo=python)
-![Vue 3](https://img.shields.io/badge/Vue-3-111827?logo=vuedotjs)
+<p align="center">
+  <a href="https://github.com/dincertekin/dotsearch/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/dincertekin/dotsearch/ci.yml?label=tests" alt="Tests"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-111827" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/python-3.13%2B-111827?logo=python" alt="Python 3.13+">
+  <img src="https://img.shields.io/badge/Vue-3-111827?logo=vuedotjs" alt="Vue 3">
+</p>
 
-**A search engine you run yourself.** dotsearch crawls the sites you point it at,
-indexes them in Redis, and gives you a fast search page with no ads, no
-accounts and no tracking.
+<p align="center">
+  <a href="#run-it">Run it</a> ·
+  <a href="#crawling">Crawling</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#develop">Develop</a> ·
+  <a href="#contributing">Contributing</a>
+</p>
+
+dotsearch crawls the sites you point it at, indexes them in Redis, and gives you
+a fast search page with no ads, no accounts and no tracking.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/home-dark.png">
