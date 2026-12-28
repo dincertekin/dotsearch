@@ -20,8 +20,13 @@ def seed_url(value: str) -> str:
 def crawl(args):
     store = connect()
     store.create_index()
-    saved = Crawler(store, args.urls, args.max, args.delay, args.external).run()
+    crawler = Crawler(store, args.urls, args.max, args.delay, args.external, args.restart)
+    if crawler.resumed:
+        print(f'Continuing the last crawl: {len(crawler.frontier)} pages waiting.')
+    saved = crawler.run()
     print(f'Done: {saved} pages saved.')
+    if len(crawler.frontier):
+        print(f'{len(crawler.frontier)} pages still waiting. Run the same command to continue.')
 
 
 def serve(args):
@@ -42,6 +47,8 @@ def build_parser() -> argparse.ArgumentParser:
                          help='seconds between pages (default: 1)')
     command.add_argument('-e', '--external', action='store_true',
                          help='also follow links to other sites')
+    command.add_argument('-r', '--restart', action='store_true',
+                         help='start over instead of continuing an unfinished crawl')
     command.set_defaults(run=crawl)
 
     command = commands.add_parser('serve', help='start the search API')

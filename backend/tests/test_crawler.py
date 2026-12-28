@@ -25,7 +25,7 @@ def site():
 
     pages, requested = {}, []
     server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
     server.pages, server.requested = pages, requested
     server.url = f'http://127.0.0.1:{server.server_port}'
     yield server
@@ -134,3 +134,43 @@ def test_external_option_follows_links_to_other_sites(store, site, monkeypatch):
     assert crawl(store, site) == 1
     assert crawl(store, site, external=True) == 2
     assert store.client.exists(f'{store.prefix}{other}/there')
+
+
+def test_continues_an_unfinished_crawl(store, site):
+    site.pages |= {'/': '<a href="/a">a</a><a href="/b">b</a>', '/a': '<a href="/c">c</a>',
+                   '/b': 'b', '/c': 'c'}
+    assert crawl(store, site, max_pages=2) == 2
+    site.requested.clear()
+    assert crawl(store, site, max_pages=2) == 2
+    assert saved_paths(store, site) == {'/', '/a', '/b', '/c'}
+    assert '/' not in site.requested
+    # It is complete now, so the next crawl starts over
+    assert crawl(store, site) == 4
+
+
+def test_a_page_is_retried_when_the_crawl_was_stopped_there(store, site, monkeypatch):
+    site.pages |= {'/': '<a href="/a">a</a>', '/a': 'a'}
+
+    def stop(*args):
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch:
+        patch.setattr(store, 'save', stop)
+        with pytest.raises(KeyboardInterrupt):
+            crawl(store, site)
+    assert crawl(store, site) == 2
+
+
+def test_restart_forgets_an_unfinished_crawl(store, site):
+    site.pages |= {'/': '<a href="/a">a</a>', '/a': 'a'}
+    crawl(store, site, max_pages=1)
+    assert crawl(store, site, restart=True) == 2
+
+
+def test_links_and_aliases_are_kept_for_ranking(store, site):
+    site.pages |= {'/': '<a href="/old">1</a><a href="http://other.invalid/">2</a>',
+                   '/old': (301, {'Location': '/new'}, ''), '/new': 'new'}
+    crawl(store, site)
+    links = store.client.hget(f'{store.prefix}{site.url}/', 'links').split('\n')
+    assert links == [f'{site.url}/old', 'http://other.invalid/']
+    assert store.client.hgetall(store.aliases_key) == {f'{site.url}/old': f'{site.url}/new'}

@@ -1,13 +1,13 @@
 import ipaddress
 import socket
 import time
-from collections import deque
 from urllib.parse import urljoin, urlsplit
 
 import requests
 from bs4.exceptions import ParserRejectedMarkup
 from protego import Protego
 
+from dotsearch.frontier import Frontier
 from dotsearch.parser import normalize_url, parse_page, parse_robots
 from dotsearch.store import PageStore
 
@@ -33,18 +33,27 @@ def is_public(url: str) -> bool:
 
 
 class Crawler:
-    """Crawls breadth-first from the seed URLs and saves pages to the store."""
+    """Crawls breadth-first from the seed URLs and saves pages to the store.
+
+    A crawl that was stopped, or reached its page limit, continues where it was.
+    """
 
     def __init__(self, store: PageStore, seeds: list[str], max_pages: int = 50,
-                 delay: float = 1.0, external: bool = False):
+                 delay: float = 1.0, external: bool = False, restart: bool = False):
         self.store = store
         self.max_pages = max_pages
         self.delay = delay
         self.external = external
-        self.sites = {site_of(url) for url in seeds}
-        self.queue = deque(dict.fromkeys(seeds))
-        self.seen = set(self.queue)
-        self.seeds = set(self.queue)
+        self.seeds = set(seeds)
+        self.frontier = Frontier(store.client, store.name, seeds, external)
+        if restart:
+            self.frontier.clear()
+        self.resumed = len(self.frontier) > 0
+        if not self.resumed:
+            self.frontier.clear()
+            self.frontier.add_sites({site_of(url) for url in seeds})
+            self.frontier.add(seeds)
+        self.sites = self.frontier.sites()
         self.robots: dict[str, Protego] = {}
         self.session = requests.Session()
         self.session.headers['User-Agent'] = USER_AGENT
@@ -52,14 +61,15 @@ class Crawler:
     def run(self) -> int:
         """Crawl until the page limit or the end of the queue. Returns pages saved."""
         saved = 0
-        while self.queue and saved < self.max_pages:
-            url = self.queue.popleft()
+        while saved < self.max_pages and (url := self.frontier.current()):
             if site_of(url) not in self.sites and not is_public(url):
+                self.frontier.done()
                 continue
 
             robots = self.robots_for(url)
             if not robots.can_fetch(url, USER_AGENT):
                 print(f'  skipped (robots.txt): {url}')
+                self.frontier.done()
                 continue
 
             try:
@@ -69,9 +79,12 @@ class Crawler:
             except (requests.RequestException, ParserRejectedMarkup, ValueError) as error:
                 print(f'  failed: {url} ({error})')
 
-            if self.queue and saved < self.max_pages:
+            self.frontier.done()
+            if saved < self.max_pages and len(self.frontier):
                 crawl_delay = min(robots.crawl_delay(USER_AGENT) or 0, MAX_CRAWL_DELAY)
                 time.sleep(max(self.delay, crawl_delay))
+        if not len(self.frontier):
+            self.frontier.clear()
         return saved
 
     def visit(self, url: str) -> bool:
@@ -83,8 +96,10 @@ class Crawler:
                     # A site may live elsewhere now, e.g. example.com -> example.org
                     if url in self.seeds:
                         self.sites.add(site_of(target))
+                        self.frontier.add_sites(self.sites)
                         self.seeds.add(target)
-                    self.enqueue(target)
+                    self.enqueue([target])
+                    self.store.add_alias(url, target)
                 self.store.delete(url)
                 return False
 
@@ -103,30 +118,26 @@ class Crawler:
             page = parse_page(html, url, response.encoding if has_charset else None)
 
         rules = page.robots | header_rules
-        if 'nofollow' not in rules:
-            for link in page.links:
-                self.enqueue(link)
+        links = [] if 'nofollow' in rules else page.links
+        self.enqueue(links)
 
         if 'noindex' in rules:
             self.store.delete(url)
             return False
 
         # Pages reachable at several URLs are saved once, under their main URL.
+        is_new = True
         if page.canonical and page.canonical != url and site_of(page.canonical) == site_of(url):
             self.store.delete(url)
-            already_saved = page.canonical in self.seen
-            self.seen.add(page.canonical)
+            self.store.add_alias(url, page.canonical)
+            is_new = self.frontier.mark_seen(page.canonical)
             url = page.canonical
-        else:
-            already_saved = False
 
-        self.store.save(url, page.title, page.description, page.content)
-        return not already_saved
+        self.store.save(url, page.title, page.description, page.content, page.language, links)
+        return is_new
 
-    def enqueue(self, url: str):
-        if url not in self.seen and (self.external or site_of(url) in self.sites):
-            self.seen.add(url)
-            self.queue.append(url)
+    def enqueue(self, urls: list[str]):
+        self.frontier.add([url for url in urls if self.external or site_of(url) in self.sites])
 
     def download(self, response: requests.Response) -> bytes:
         deadline = time.monotonic() + MAX_DOWNLOAD_TIME
