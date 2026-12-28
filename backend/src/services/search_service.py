@@ -13,11 +13,6 @@ def execute_search(query: str):
     if not (2 <= len(sanitized_query) <= 100):
         return {"error": "Query length must be between 2 and 100 characters.", "status": 400}
 
-    malicious_patterns = [r'<script>', r'javascript:', r'onerror=', r'alert\(', r'eval\b']
-    for pattern in malicious_patterns:
-        if re.search(pattern, sanitized_query, re.IGNORECASE):
-            return {"error": "Invalid search query.", "status": 400}
-
     escaped_query = escape_redis_search_query(sanitized_query)
 
     try:
