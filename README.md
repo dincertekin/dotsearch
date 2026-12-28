@@ -8,70 +8,70 @@
 indexes them in Redis, and gives you a fast search page with no ads, no
 accounts and no tracking.
 
-## How it works
-
-```
-database/   crawler  ──►  pages stored as JSON in Redis  ──►  RediSearch full-text index
-backend/    Flask API: POST /search queries the index (titles weigh 5× more than text)
-frontend/   Vue + Tailwind search page that calls the API
-```
-
 ## Run it
 
-Requires Python 3.13+ with [Poetry](https://python-poetry.org), Node.js, and
-[Redis Stack](https://redis.io/docs/latest/operate/oss_and_stack/install/install-stack/)
-(Redis with the JSON and Search modules).
+You need [Docker](https://docs.docker.com/get-started/get-docker/).
 
 ```bash
 git clone https://github.com/dincertekin/dotsearch.git
 cd dotsearch
+docker compose up -d --build
+docker compose run --rm app dotsearch crawl https://docs.python.org/3/
 ```
 
-**1. Start Redis Stack.** One server holds the crawled pages and the search
-index:
+Then open http://localhost:8000 and search.
+
+## Crawling
 
 ```bash
-redis-stack-server --daemonize yes
-# or: docker run -d -p 6379:6379 redis/redis-stack-server
+dotsearch crawl https://example.com https://example.org --max 500
 ```
 
-**2. Create the index and crawl some pages:**
+| Option | Meaning |
+|---|---|
+| `--max` | Pages to save (default 50) |
+| `--delay` | Seconds between pages (default 1) |
+| `--external` | Also follow links to other sites |
+
+With Docker, put `docker compose run --rm app` in front.
+
+The crawler stays on the sites you name, obeys `robots.txt` and `noindex`, and
+only reads HTML, so pages built entirely by JavaScript come out empty. Each run
+starts from the addresses you give it. Crawl a site again to refresh its pages.
+
+## How it works
+
+```
+backend/    dotsearch crawl   fetches pages and saves them in Redis
+            dotsearch serve   answers GET /api/search?q=zebra&page=1
+frontend/   Vue + Tailwind search page
+```
+
+Redis Stack keeps the pages and does the full-text search. A match in the title
+counts 5×, in the description 2×.
+
+## Develop
+
+Requires Python 3.13+ with [Poetry](https://python-poetry.org), Node.js 24 and
+Docker for Redis.
 
 ```bash
-cd database && poetry install && cd src
-poetry run python main.py init-index
-poetry run python main.py crawl --url https://example.com --max 50
+docker compose up -d redis
+
+cd backend
+poetry install
+poetry run dotsearch crawl https://docs.python.org/3/
+poetry run dotsearch serve
+
+# in a second terminal
+cd frontend
+npm install
+npm run dev
 ```
 
-**3. Start the API** on http://127.0.0.1:8000:
-
-```bash
-cd backend && poetry install && cd src
-poetry run python app.py
-```
-
-**4. Start the search page:**
-
-```bash
-cd frontend && npm install && npm run dev
-```
-
-The crawler and the API connect to `localhost:6379` by default. Set
-`REDIS_HOST`, `REDIS_PORT` and `REDIS_INDEX_NAME` to change that; the
-frontend reads `VITE_API_BASE_URL` from `frontend/.env`.
-
-The API only accepts connections from your own machine. Set `API_HOST=0.0.0.0`
-to open it to your network, and `API_DEBUG=1` to turn on Flask's debug mode
-while developing. Don't use both together: the debugger can run code.
-
-## Tests
-
-```bash
-cd backend && poetry run pytest
-```
-
-The tests search a temporary index, so they need Redis Stack running and are
-skipped without it.
+Run the tests with `poetry run pytest` in `backend/`. They need Redis running,
+use a temporary index, and leave your pages alone. `REDIS_HOST` and `REDIS_PORT`
+point dotsearch at another Redis server.
 
 ## Contributing
 
