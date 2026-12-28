@@ -32,12 +32,15 @@ dotsearch crawl https://example.com https://example.org --max 500
 | `--max` | Pages to save (default 50) |
 | `--delay` | Seconds between pages (default 1) |
 | `--external` | Also follow links to other sites |
+| `--restart` | Start over instead of continuing an unfinished crawl |
 
 With Docker, put `docker compose run --rm app` in front.
 
 The crawler stays on the sites you name, obeys `robots.txt` and `noindex`, and
-only reads HTML, so pages built entirely by JavaScript come out empty. Each run
-starts from the addresses you give it. Crawl a site again to refresh its pages.
+only reads HTML, so pages built entirely by JavaScript come out empty.
+
+A crawl that was stopped or reached `--max` continues when you run the same
+command again. Once a site is finished, the next run refreshes its pages.
 
 ## How it works
 
@@ -49,6 +52,10 @@ frontend/   Vue + Tailwind search page
 
 Redis Stack keeps the pages and does the full-text search. A match in the title
 counts 5×, in the description 2×.
+
+Searches ignore accents and match other forms of a word in English and Turkish:
+`isik` finds "Işıklar" and `kitap` finds "kitaplarımızdan". In other languages,
+words match as they are written.
 
 ## Develop
 
