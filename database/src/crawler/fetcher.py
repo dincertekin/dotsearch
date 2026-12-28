@@ -21,7 +21,7 @@ def run_crawler(seed_url: str, max_pages: int = 50, delay: float = 1.0):
         print(f"[{pages_crawled + 1}/{max_pages}] Crawling: {url}")
 
         try:
-            response = requests.get(url, timeout=5, headers={"User-Agent": "CroovyBot/1.0"})
+            response = requests.get(url, timeout=5, headers={"User-Agent": "DotsearchBot/1.0"})
             if response.status_code != 200 or 'text/html' not in response.headers.get('Content-Type', ''):
                 continue
 

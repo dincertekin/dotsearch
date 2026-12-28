@@ -69,7 +69,7 @@ const handleReset = () => {
         @click="handleReset"
         class="text-2xl font-black text-blue-600 dark:text-blue-400 tracking-tight hover:opacity-80 shrink-0"
       >
-        Croovy
+        dotsearch
       </button>
       <form @submit.prevent="handleSearch" class="relative w-full">
         <input
@@ -110,7 +110,7 @@ const handleReset = () => {
       <!-- Landing View -->
       <div v-if="!activeQuery" class="flex-grow flex flex-col items-center justify-center -mt-16">
         <h1 class="text-7xl font-black text-blue-600 dark:text-blue-400 mb-8 tracking-tight">
-          Croovy
+          dotsearch
         </h1>
         <form @submit.prevent="handleSearch" class="w-full max-w-xl relative">
           <input
@@ -176,7 +176,7 @@ const handleReset = () => {
 
     <!-- Footer -->
     <footer class="p-4 text-center text-xs text-gray-500 dark:text-gray-400 border-t border-gray-100 dark:border-gray-800/60">
-      &copy; 2026 Croovy Search • Privacy-Focused Engine
+      &copy; 2026 dotsearch • Privacy-Focused Engine
     </footer>
   </div>
 </template>

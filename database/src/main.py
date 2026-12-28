@@ -3,7 +3,7 @@ from crawler.fetcher import run_crawler
 from indexer.setup_index import create_search_index
 
 def main():
-    parser = argparse.ArgumentParser(description="Croovy Database & Crawler Tools")
+    parser = argparse.ArgumentParser(description="dotsearch Database & Crawler Tools")
     subparsers = parser.add_subparsers(dest="command")
 
     # Setup index command

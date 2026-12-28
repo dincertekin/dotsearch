@@ -1,5 +1,5 @@
 [tool.poetry]
-name = "croovy-backend"
+name = "dotsearch-backend"
 version = "1.0.0"
 description = ""
 authors = ["Dinçer Tekin <69431018+dincertekin@users.noreply.github.com>"]

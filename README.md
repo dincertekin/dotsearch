@@ -1,10 +1,10 @@
-# Croovy
+# dotsearch
 
 [![license: MIT](https://img.shields.io/badge/license-MIT-111827)](LICENSE)
 ![Python 3.13+](https://img.shields.io/badge/python-3.13%2B-111827?logo=python)
 ![Vue 3](https://img.shields.io/badge/Vue-3-111827?logo=vuedotjs)
 
-**A search engine you run yourself.** Croovy crawls the sites you point it at,
+**A search engine you run yourself.** dotsearch crawls the sites you point it at,
 indexes them in Redis, and gives you a fast search page with no ads, no
 accounts and no tracking.
 
@@ -23,8 +23,8 @@ Requires Python 3.13+ with [Poetry](https://python-poetry.org), Node.js, and
 (Redis with the JSON and Search modules).
 
 ```bash
-git clone https://github.com/dincertekin/croovy.git
-cd croovy
+git clone https://github.com/dincertekin/dotsearch.git
+cd dotsearch
 ```
 
 **1. Start Redis Stack.** One server holds the crawled pages and the search
