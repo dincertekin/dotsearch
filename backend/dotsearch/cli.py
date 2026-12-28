@@ -1,0 +1,47 @@
+import argparse
+import sys
+
+import redis
+
+from dotsearch.crawler import Crawler
+from dotsearch.parser import normalize_url
+from dotsearch.store import connect
+
+
+def seed_url(value: str) -> str:
+    url = normalize_url(value if '://' in value else f'https://{value}')
+    if not url:
+        raise argparse.ArgumentTypeError(f'not a web address: {value}')
+    return url
+
+
+def crawl(args):
+    store = connect()
+    store.create_index()
+    saved = Crawler(store, args.urls, args.max, args.delay, args.external).run()
+    print(f'Done: {saved} pages saved.')
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog='dotsearch', description='A search engine you run yourself.')
+    commands = parser.add_subparsers(required=True)
+
+    command = commands.add_parser('crawl', help='crawl sites and index their pages')
+    command.add_argument('urls', nargs='+', type=seed_url, metavar='url', help='where to start')
+    command.add_argument('-m', '--max', type=int, default=50, help='pages to save (default: 50)')
+    command.add_argument('-d', '--delay', type=float, default=1.0,
+                         help='seconds between pages (default: 1)')
+    command.add_argument('-e', '--external', action='store_true',
+                         help='also follow links to other sites')
+    command.set_defaults(run=crawl)
+    return parser
+
+
+def main():
+    args = build_parser().parse_args()
+    try:
+        args.run(args)
+    except KeyboardInterrupt:
+        sys.exit('\nStopped. Pages crawled so far are saved.')
+    except redis.ConnectionError as error:
+        sys.exit(f'Cannot reach Redis: {error}')

@@ -1,24 +1,28 @@
-[tool.poetry]
-name = "dotsearch-backend"
-version = "1.0.0"
-description = ""
-authors = ["Dinçer Tekin <69431018+dincertekin@users.noreply.github.com>"]
+[project]
+name = "dotsearch"
+version = "2.0.0"
+description = "A search engine you run yourself, with its own crawler"
+authors = [{ name = "Dinçer Tekin", email = "69431018+dincertekin@users.noreply.github.com" }]
 license = "MIT"
-package-mode = false
+requires-python = ">=3.13,<4.0"
+dependencies = [
+    "beautifulsoup4 (>=4.12.3,<5.0)",
+    "flask (>=3.1,<4.0)",
+    "protego (>=0.4,<1.0)",
+    "redis (>=5.2.1,<6.0)",
+    "requests (>=2.32.3,<3.0)",
+    "waitress (>=3.0.1,<4.0)",
+]
 
-[tool.poetry.dependencies]
-python = "^3.13"
-redis = "^5.2.1"
-flask = "^3.1.0"
-flask-cors = "^5.0.0"
+[project.scripts]
+dotsearch = "dotsearch.cli:main"
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^8.3"
 
 [tool.pytest.ini_options]
-pythonpath = ["src"]
 testpaths = ["tests"]
 
 [build-system]
-requires = ["poetry-core"]
+requires = ["poetry-core>=2.0"]
 build-backend = "poetry.core.masonry.api"
