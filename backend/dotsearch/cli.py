@@ -2,7 +2,9 @@ import argparse
 import sys
 
 import redis
+import waitress
 
+from dotsearch.api import create_app
 from dotsearch.crawler import Crawler
 from dotsearch.parser import normalize_url
 from dotsearch.store import connect
@@ -22,6 +24,13 @@ def crawl(args):
     print(f'Done: {saved} pages saved.')
 
 
+def serve(args):
+    store = connect()
+    store.create_index()
+    print(f'Listening on http://{args.host}:{args.port}')
+    waitress.serve(create_app(store), host=args.host, port=args.port)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog='dotsearch', description='A search engine you run yourself.')
     commands = parser.add_subparsers(required=True)
@@ -34,6 +43,11 @@ def build_parser() -> argparse.ArgumentParser:
     command.add_argument('-e', '--external', action='store_true',
                          help='also follow links to other sites')
     command.set_defaults(run=crawl)
+
+    command = commands.add_parser('serve', help='start the search API')
+    command.add_argument('--host', default='127.0.0.1', help='use 0.0.0.0 to open it to your network')
+    command.add_argument('--port', type=int, default=8000)
+    command.set_defaults(run=serve)
     return parser
 
 
@@ -42,6 +56,6 @@ def main():
     try:
         args.run(args)
     except KeyboardInterrupt:
-        sys.exit('\nStopped. Pages crawled so far are saved.')
+        sys.exit('\nStopped.')
     except redis.ConnectionError as error:
         sys.exit(f'Cannot reach Redis: {error}')
