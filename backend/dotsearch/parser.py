@@ -15,6 +15,7 @@ IGNORED = (
 )
 # A shorter <main> is probably filled in by JavaScript, so use the whole page.
 MIN_MAIN_LENGTH = 200
+MAX_HEADINGS = 200
 
 
 @dataclass
@@ -24,6 +25,7 @@ class Page:
     content: str
     language: str
     canonical: str | None = None
+    headings: list[str] = field(default_factory=list)
     links: list[str] = field(default_factory=list)
     robots: set[str] = field(default_factory=set)
 
@@ -98,6 +100,8 @@ def parse_page(html: str | bytes, url: str, encoding: str | None = None) -> Page
         if len(main_content) >= MIN_MAIN_LENGTH:
             content = main_content
 
+    headings = [clean_text(tag.get_text(' ')) for tag in soup.find_all(['h1', 'h2', 'h3'], limit=MAX_HEADINGS)]
+
     declared = (soup.html.get('lang') or '') if soup.html else ''
 
     return Page(
@@ -105,6 +109,7 @@ def parse_page(html: str | bytes, url: str, encoding: str | None = None) -> Page
         description=meta.get('description') or meta.get('og:description') or '',
         content=content,
         language=detect_language(declared, content),
+        headings=[heading for heading in headings if heading],
         canonical=canonical,
         links=list(links),
         robots=robots,

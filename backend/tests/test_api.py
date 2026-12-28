@@ -115,13 +115,15 @@ def test_snippet_shows_text_around_matches():
     assert len(text) < 450
 
 
-def test_pages_from_version_1_stay_searchable(store):
+@pytest.mark.parametrize('version', ['', ':v2'])
+def test_pages_from_older_versions_stay_searchable(store, version):
     client = store.client
     client.execute_command('FT.DROPINDEX', store.index)
-    client.execute_command('FT.CREATE', store.name, 'ON', 'HASH', 'PREFIX', '1', store.prefix,
+    old_index = store.name + version
+    client.execute_command('FT.CREATE', old_index, 'ON', 'HASH', 'PREFIX', '1', store.prefix,
                            'SCHEMA', 'title', 'TEXT')
     client.hset(f'{store.prefix}{SITE}/old', mapping={
-        'title': 'Zebras', 'description': '', 'content': 'stripes'})
+        'title': 'Zebras', 'description': '', 'content': 'stripes', 'links': 'https://a.test/\nhttps://b.test/'})
     store.create_index()
     app = create_app(store).test_client()
     for _ in range(100):  # existing pages are indexed in the background
@@ -129,7 +131,8 @@ def test_pages_from_version_1_stay_searchable(store):
             break
         time.sleep(0.02)
     assert urls(app.get('/api/search?q=zebra')) == ['/old']
-    assert store.name not in client.execute_command('FT._LIST')
+    assert old_index not in client.execute_command('FT._LIST')
+    assert client.hget(f'{store.prefix}{SITE}/old', 'links') == 'https://a.test/\nhttps://b.test/'
 
 
 def test_index_can_be_created_by_two_processes_at_once(store, monkeypatch):

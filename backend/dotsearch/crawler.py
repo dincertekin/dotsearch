@@ -133,7 +133,8 @@ class Crawler:
             is_new = self.frontier.mark_seen(page.canonical)
             url = page.canonical
 
-        self.store.save(url, page.title, page.description, page.content, page.language, links)
+        self.store.save(url, page.title, page.description, page.content,
+                        page.language, links, page.headings)
         return is_new
 
     def enqueue(self, urls: list[str]):

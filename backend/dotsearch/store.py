@@ -11,8 +11,9 @@ class PageStore:
     def __init__(self, client: redis.Redis, name: str = 'dotsearch'):
         self.client = client
         self.name = name
-        # Raise the version when the indexed fields change
-        self.index = f'{name}:v2'
+        # Add a new name when the indexed fields change, and list the old one
+        self.index = f'{name}:v3'
+        self.old_indexes = [name, f'{name}:v2']
         self.prefix = f'{name}:page:'
         self.aliases_key = f'{name}:aliases'
 
@@ -32,6 +33,7 @@ class PageStore:
                 'SCHEMA',
                 'title_terms', 'TEXT', 'WEIGHT', '5', 'NOSTEM',
                 'description_terms', 'TEXT', 'WEIGHT', '2', 'NOSTEM',
+                'headings_terms', 'TEXT', 'WEIGHT', '2', 'NOSTEM',
                 'content_terms', 'TEXT', 'NOSTEM',
             )
         except redis.ResponseError as error:
@@ -40,25 +42,31 @@ class PageStore:
                 raise
 
     def update_old_pages(self):
-        """Bring pages saved by version 1 up to date."""
+        """Bring pages saved by an older version up to date."""
         for key in self.client.scan_iter(self.prefix + '*'):
-            title, description, content = self.client.hmget(key, 'title', 'description', 'content')
-            language = detect_language('', content or '')
-            self.save(key.removeprefix(self.prefix), title or '', description or '', content or '', language)
-        try:
-            self.client.execute_command('FT.DROPINDEX', self.name)
-        except redis.ResponseError:
-            pass  # there was no version 1 index
+            fields = ('title', 'description', 'content', 'links', 'headings')
+            title, description, content, links, headings = (
+                value or '' for value in self.client.hmget(key, *fields)
+            )
+            self.save(key.removeprefix(self.prefix), title, description, content,
+                      detect_language('', content), links.splitlines(), headings.splitlines())
+        for index in self.old_indexes:
+            try:
+                self.client.execute_command('FT.DROPINDEX', index)
+            except redis.ResponseError:
+                pass  # it does not exist
 
     def save(self, url: str, title: str, description: str, content: str,
-             language: str = 'en', links: list[str] = ()):
+             language: str = 'en', links: list[str] = (), headings: list[str] = ()):
         with self.client.pipeline(transaction=True) as pipe:
             pipe.hset(self.prefix + url, mapping={
                 'title': title,
                 'description': description,
                 'content': content,
+                'headings': '\n'.join(headings),
                 'title_terms': index_terms(title, language),
                 'description_terms': index_terms(description, language),
+                'headings_terms': index_terms(' '.join(headings), language),
                 'content_terms': index_terms(content, language),
                 'links': '\n'.join(links),
             })

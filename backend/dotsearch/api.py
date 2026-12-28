@@ -5,6 +5,7 @@ from flask import Flask, jsonify, request
 
 from dotsearch.search import search
 from dotsearch.store import PageStore
+from dotsearch.suggest import suggest
 from dotsearch.text import WORD, clean_text, split_words
 
 MAX_QUERY_LENGTH = 200
@@ -32,6 +33,11 @@ def create_app(store: PageStore) -> Flask:
         if not 1 <= page <= MAX_PAGE:
             return jsonify(error='There is no such page.'), 400
         return jsonify(search(store, split_words(query), page))
+
+    @app.get('/api/suggest')
+    def suggest_searches():
+        query = clean_text(request.args.get('q', ''))[:MAX_QUERY_LENGTH]
+        return jsonify(suggestions=suggest(store, query))
 
     @app.errorhandler(redis.RedisError)
     def redis_failed(error):

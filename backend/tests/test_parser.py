@@ -81,3 +81,9 @@ def test_main_is_preferred_unless_it_is_nearly_empty():
 ])
 def test_language(html, language):
     assert parse_page(html, 'https://site.test/').language == language
+
+
+def test_headings_outside_menus():
+    page = parse_page('<nav><h2>Menu</h2></nav><h1>One ¶</h1><h2></h2><h3>Two <i>three</i></h3><h4>Four</h4>',
+                      'https://site.test/')
+    assert page.headings == ['One', 'Two three']
